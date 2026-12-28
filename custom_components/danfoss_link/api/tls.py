@@ -21,7 +21,6 @@ import contextlib
 import hmac
 import os
 import socket
-import struct
 
 from asn1crypto import x509 as asn1_x509
 from cryptography.exceptions import InvalidTag
@@ -131,10 +130,6 @@ _SIGALGS = [(4, 3), (5, 3), (6, 3), (4, 1), (5, 1), (6, 1)]
 
 PROFILE_CONTROL = "control"
 PROFILE_APP = "app"
-
-
-def _u24(v: int) -> bytes:
-    return struct.pack(">I", v)[1:]
 
 
 class _AESGCM:
