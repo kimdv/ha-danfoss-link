@@ -6,6 +6,7 @@ import hashlib
 import ssl
 from unittest.mock import Mock
 
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from ecdsa import SigningKey
 from ecdsa.util import sigencode_der
 import pytest
@@ -60,6 +61,52 @@ def test_handshake_spans_records_and_preserves_surplus() -> None:
     transcript = b"\x02\x00\x00\x01x\x0e\x00\x00\x00"
     assert client._transcript.digest("sha256") == hashlib.sha256(transcript).digest()
     assert not client.has_buffered_data()
+
+
+@pytest.mark.parametrize(("suite", "size"), [(0xC02B, 16), (0xC02C, 32)])
+def test_record_protection(suite: int, size: int) -> None:
+    """Check both directions independently of tlslite's record implementation."""
+    master, cr, sr = bytes(48), bytes(32), b"s" * 32
+    block = bytes(
+        tls.calc_key(
+            (3, 3),
+            master,
+            suite,
+            b"key expansion",
+            client_random=cr,
+            server_random=sr,
+            output_length=2 * size + 8,
+        )
+    )
+    client_key, server_key = block[:size], block[size : 2 * size]
+    client_iv, server_iv = block[-8:-4], block[-4:]
+    # The server's explicit nonce need not equal its sequence number.
+    nonce = b"abcdefgh"
+    aad = bytes(8) + b"\x17\x03\x03\x00\x02"
+    encrypted = AESGCM(server_key).encrypt(server_iv + nonce, b"ok", aad)
+    record = b"\x17\x03\x03\x00\x1a" + nonce + encrypted
+    sock = Mock()
+    client = tls.TLSClient(sock, b"", Mock(), initial_data=record * 2)
+    records = client._records
+    records.calcPendingStates(suite, master, cr, sr, [])
+    records.changeReadState()
+    records.changeWriteState()
+    client._established = True
+    assert records.getCipherImplementation() == "cryptography"
+    assert client.recv() == b"ok"
+    with pytest.raises(ProtocolError, match="authentication"):
+        client.recv()  # replay with the wrong sequence number
+
+    client.send(b"x" * 17000)
+    wire = b"".join(call.args[0] for call in sock.sendall.call_args_list)
+    for seq, length in enumerate((16384, 616)):
+        end = 5 + length + 24
+        assert wire[:5] == b"\x17\x03\x03" + (length + 24).to_bytes(2, "big")
+        aad = seq.to_bytes(8, "big") + wire[:3] + length.to_bytes(2, "big")
+        plaintext = AESGCM(client_key).decrypt(client_iv + wire[5:13], wire[13:end], aad)
+        assert plaintext == b"x" * length
+        wire = wire[end:]
+    assert not wire
 
 
 def test_reject_legacy_record() -> None:
