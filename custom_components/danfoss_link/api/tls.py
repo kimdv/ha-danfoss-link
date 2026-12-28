@@ -399,9 +399,6 @@ class TLSClient:
             raise ProtocolError("TLS server Finished did not verify")
         self._established = True
 
-    def _transcript_hash(self) -> bytes:
-        return getattr(hashlib, self._hash_name)(self._transcript).digest()
-
     def _finished(self, master: bytes, label: bytes) -> bytes:
         verify = calc_key(_TLS12, master, self.cipher, label, self._transcript, output_length=12)
         return bytes(msg.Finished(_TLS12).create(verify).write())
