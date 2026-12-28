@@ -211,6 +211,10 @@ class _Transport:
         data, self.buffer = self.buffer[:size], self.buffer[size:]
         return data
 
+    def send(self, data: bytearray) -> int:
+        self.sock.sendall(data)
+        return len(data)
+
 
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
