@@ -273,8 +273,6 @@ class TLSClient:
     def _send_record(
         self, content_type: int, fragment: bytes, version: tuple[int, int] = _TLS12
     ) -> None:
-        if isinstance(version, int):
-            version = divmod(version, 256)
         self._records.version = version
         self._records.sendMessageBlocking(msg.Message(content_type, bytearray(fragment)))
         self._records.version = _TLS12
