@@ -1,10 +1,8 @@
 """A small TLS 1.2 client (ECDHE-ECDSA with AES-GCM) for the Danfoss MDG network.
 
-Why not `ssl`? The MDG servers, the CC and the app identity all use
-brainpoolP320r1 certificates with explicit curve parameters, which OpenSSL
-refuses, and the CC only accepts a ClientHello shaped like the one sent by
-the app's bundled LibreSSL. Key exchange and bulk encryption use standard
-primitives from `cryptography`; brainpool signatures use `ecdsa`.
+The relay signs with brainpoolP320r1 even when it negotiates P-256 ECDHE.
+OpenSSL rejects that TLS signing curve. The routed CC also needs the app's
+ClientHello and nonstandard group 29. See docs/tls.md for the library boundary.
 
 The handshake logic is derived from the MIT-licensed client in
 https://github.com/dfhdsrfjgdf/ha-danfoss-link (see NOTICE).
@@ -51,22 +49,6 @@ from tlslite.x509certchain import X509CertChain
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
 
-CT_CHANGE_CIPHER_SPEC = 20
-CT_ALERT = 21
-CT_HANDSHAKE = 22
-CT_APPLICATION_DATA = 23
-
-HS_CLIENT_HELLO = 1
-HS_SERVER_HELLO = 2
-HS_CERTIFICATE = 11
-HS_SERVER_KEY_EXCHANGE = 12
-HS_CERTIFICATE_REQUEST = 13
-HS_SERVER_HELLO_DONE = 14
-HS_CERTIFICATE_VERIFY = 15
-HS_CLIENT_KEY_EXCHANGE = 16
-HS_FINISHED = 20
-
-TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
 _DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
 _TLS12 = (3, 3)
@@ -74,10 +56,6 @@ TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM
 _KEY_LENGTHS = {
     TLS_ECDHE_ECDSA_AES256_GCM_SHA384: 32,
     CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256: 16,
-}
-_CIPHERS = {
-    TLS_ECDHE_ECDSA_AES128_GCM_SHA256: (16, "sha256"),
-    TLS_ECDHE_ECDSA_AES256_GCM_SHA384: (32, "sha384"),
 }
 
 _ECDHE_GROUPS: dict[int, ec.EllipticCurve | None] = {
@@ -97,19 +75,7 @@ def _brainpool320_ecdh(server_point: bytes) -> tuple[bytes, bytes]:
     return exchange.generate_sharedsecret_bytes(), ours.to_string("uncompressed")
 
 
-_SIG_HASHES = {2: "sha1", 3: "sha224", 4: "sha256", 5: "sha384", 6: "sha512"}
-
-EXT_SERVER_NAME = 0x0000
-EXT_SUPPORTED_GROUPS = 0x000A
-EXT_EC_POINT_FORMATS = 0x000B
-EXT_SIGNATURE_ALGORITHMS = 0x000D
-EXT_HEARTBEAT = 0x000F
-EXT_PADDING = 0x0015
-EXT_EXTENDED_MASTER_SECRET = 0x0017
-EXT_SIGNATURE_ALGORITHMS_CERT = 0x0032
-EXT_RENEGOTIATION_INFO = 0xFF01
-
-# The exact ClientHello offer of the Danfoss Link app (LibreSSL). The CC
+# The exact ClientHello offer of the Danfoss Link app (patched OpenSSL). The CC
 # rejects other shapes with a handshake_failure alert.
 _APP_CIPHERS = [
     0xC030, 0xC02C, 0xC028, 0xC024, 0xC014, 0xC00A, 0x00A5, 0x00A3, 0x00A1,
