@@ -157,10 +157,6 @@ def _vec24(b: bytes) -> bytes:
     return _u24(len(b)) + b
 
 
-def _handshake_msg(msg_type: int, body: bytes) -> bytes:
-    return _u8(msg_type) + _vec24(body)
-
-
 class _AESGCM:
     """tlslite AEAD interface backed exclusively by cryptography."""
 
