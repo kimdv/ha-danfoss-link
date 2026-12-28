@@ -570,16 +570,6 @@ class TLSClient:
 
     # --------------------------------------------------------- record layer
 
-    def _send_encrypted(self, content_type: int, plaintext: bytes) -> None:
-        if self._established:
-            self._send_record(content_type, plaintext)
-            return
-        explicit = self._client_seq.to_bytes(8, "big")
-        aad = explicit + _u8(content_type) + _u16(0x0303) + _u16(len(plaintext))
-        ciphertext = AESGCM(self._client_key).encrypt(self._client_iv + explicit, plaintext, aad)
-        self._client_seq += 1
-        self._send_record(content_type, explicit + ciphertext)
-
     def _read_encrypted(self) -> tuple[int, bytes]:
         if self._established:
             return self._read_record()
