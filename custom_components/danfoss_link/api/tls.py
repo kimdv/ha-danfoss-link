@@ -174,6 +174,9 @@ class _AESGCM:
         self.name = f"aes{len(key) * 8}gcm"
         self._cipher = AESGCM(bytes(key))
 
+    def seal(self, nonce: bytearray, data: bytearray, aad: bytearray) -> bytearray:
+        return bytearray(self._cipher.encrypt(bytes(nonce), bytes(data), bytes(aad)))
+
 
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
