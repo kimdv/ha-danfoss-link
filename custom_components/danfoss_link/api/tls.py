@@ -608,11 +608,13 @@ class TLSClient:
 
     def recv(self) -> bytes:
         """Return the plaintext of the next application data record."""
+        if not self._established:
+            raise ProtocolError("TLS handshake incomplete")
         while True:
-            content_type, plaintext = self._read_encrypted()
-            if content_type == CT_APPLICATION_DATA:
+            content_type, plaintext = self._read_record()
+            if content_type == ContentType.application_data:
                 return plaintext
-            if content_type == CT_ALERT:
+            if content_type == ContentType.alert:
                 if plaintext[1:2] == b"\x00":
                     raise CannotConnect("Peer closed the TLS session")
                 raise ProtocolError(f"TLS alert: {plaintext.hex()}")

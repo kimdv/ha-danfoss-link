@@ -109,6 +109,17 @@ def test_record_protection(suite: int, size: int) -> None:
     assert not wire
 
 
+def test_application_data_requires_finished_handshake() -> None:
+    sock = Mock()
+    client = tls.TLSClient(sock, b"", Mock())
+    with pytest.raises(ProtocolError, match="incomplete"):
+        client.send(b"private")
+    with pytest.raises(ProtocolError, match="incomplete"):
+        client.recv()
+    sock.sendall.assert_not_called()
+    sock.recv.assert_not_called()
+
+
 def test_reject_legacy_record() -> None:
     client = tls.TLSClient(Mock(), b"", Mock(), initial_data=b"\x80\x03abc")
     with pytest.raises(ProtocolError, match="SSLv2"):
