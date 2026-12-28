@@ -25,6 +25,7 @@ import socket
 import struct
 
 from asn1crypto import x509 as asn1_x509
+from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.asymmetric import ec, x25519
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -176,6 +177,12 @@ class _AESGCM:
 
     def seal(self, nonce: bytearray, data: bytearray, aad: bytearray) -> bytearray:
         return bytearray(self._cipher.encrypt(bytes(nonce), bytes(data), bytes(aad)))
+
+    def open(self, nonce: bytearray, data: bytearray, aad: bytearray) -> bytearray | None:
+        try:
+            return bytearray(self._cipher.decrypt(bytes(nonce), bytes(data), bytes(aad)))
+        except InvalidTag:
+            return None  # tlslite raises TLSBadRecordMAC
 
 
 class TLSClient:
