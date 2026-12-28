@@ -258,12 +258,12 @@ class TLSClient:
     # ------------------------------------------------------------------ I/O
 
     def _recv_exact(self, n: int) -> bytes:
-        while len(self._rbuf) < n:
+        while len(self._transport.buffer) < n:
             data = self.sock.recv(16384)
             if not data:
                 raise CannotConnect("Connection closed by peer")
-            self._rbuf += data
-        out, self._rbuf = self._rbuf[:n], self._rbuf[n:]
+            self._transport.buffer += data
+        out, self._transport.buffer = self._transport.buffer[:n], self._transport.buffer[n:]
         return out
 
     def _read_record(self) -> tuple[int, bytes]:
