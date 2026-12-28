@@ -273,8 +273,14 @@ class TLSClient:
             raise ProtocolError(f"TLS record too large ({length} bytes)")
         return header[0], self._recv_exact(length)
 
-    def _send_record(self, content_type: int, fragment: bytes, version: int = 0x0303) -> None:
-        self.sock.sendall(_u8(content_type) + _u16(version) + _vec16(fragment))
+    def _send_record(
+        self, content_type: int, fragment: bytes, version: tuple[int, int] = _TLS12
+    ) -> None:
+        if isinstance(version, int):
+            version = divmod(version, 256)
+        self._records.version = version
+        self._records.sendMessageBlocking(msg.Message(content_type, bytearray(fragment)))
+        self._records.version = _TLS12
 
     def has_buffered_data(self) -> bool:
         """True if bytes are already read from the socket but not yet returned."""
