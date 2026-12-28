@@ -68,6 +68,28 @@ def test_reject_legacy_record() -> None:
         client._read_record()
 
 
+_SERVER_HELLO = b"\x02\x00\x00\x26\x03\x03" + bytes(32) + b"\x00\xc0\x2b\x00"
+_CERTIFICATE = b"\x0b\x00\x00\x07\x00\x00\x04\x00\x00\x01x"
+
+
+@pytest.mark.parametrize(
+    "flight",
+    [
+        b"\x02\x00\x00\x22\x03\x03" + bytes(32),
+        _SERVER_HELLO + b"\x0b\x00\x00\x06\x00\x00\x03\x00\x00\x01",
+        _SERVER_HELLO + _CERTIFICATE + b"\x0c\x00\x00\x04\x03\x00\x17\x41",
+    ],
+)
+def test_truncated_vectors_fail_before_client_auth(flight: bytes) -> None:
+    sock, key = Mock(), Mock()
+    record = b"\x16\x03\x03" + len(flight).to_bytes(2, "big") + flight
+    client = tls.TLSClient(sock, b"", key, initial_data=record)
+    with pytest.raises(ProtocolError, match="Malformed TLS server handshake"):
+        client.handshake()
+    sock.sendall.assert_called_once()  # ClientHello only
+    key.sign_digest.assert_not_called()
+
+
 def test_invalid_brainpool_point() -> None:
     client = tls.TLSClient(Mock(), b"", Mock())
     client.group = 29
