@@ -41,6 +41,7 @@ from tlslite.defragmenter import Defragmenter
 from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
 from tlslite.handshakehashes import HandshakeHashes
 from tlslite.messagesocket import MessageSocket
+from tlslite.utils.codec import Parser
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
@@ -62,13 +63,7 @@ HS_FINISHED = 20
 
 TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
-_DECODE_ERRORS = (
-    SyntaxError,
-    BaseTLSException,
-    AssertionError,
-    ValueError,
-    LookupError,
-)
+_DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
 _TLS12 = (3, 3)
 TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
 _KEY_LENGTHS = {
@@ -307,6 +302,19 @@ class TLSClient:
         self._transcript += message
         return message[0], message[4:]
 
+    def _read_handshake(self) -> tuple[int, Parser]:
+        while (item := self._messages.get_message()) is None:
+            content_type, fragment = self._read_record()
+            if content_type == ContentType.alert:
+                raise ProtocolError(f"TLS alert during handshake: {fragment.hex()}")
+            if content_type != ContentType.handshake:
+                raise ProtocolError(f"Expected handshake record, got type {content_type}")
+            self._messages.add_data(content_type, fragment)
+        _, message = item
+        self._transcript.update(message)
+        # tlslite message parsers consume the length prefix after the type.
+        return message[0], Parser(message[1:])
+
     def _client_hello(self, client_random: bytes) -> bytes:
         if self._profile == PROFILE_APP:
             ciphers = _APP_CIPHERS
@@ -374,11 +382,7 @@ class TLSClient:
             master = prf(premaster, b"extended master secret", session_hash, 48, self._hash_name)
         else:
             master = prf(
-                premaster,
-                b"master secret",
-                client_random + server_random,
-                48,
-                self._hash_name,
+                premaster, b"master secret", client_random + server_random, 48, self._hash_name
             )
         key_len, _ = _CIPHERS[self.cipher]  # type: ignore[index]
         block = prf(
