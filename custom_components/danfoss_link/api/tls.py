@@ -601,8 +601,10 @@ class TLSClient:
         return content_type, plaintext
 
     def send(self, data: bytes) -> None:
-        for i in range(0, len(data), 16384):
-            self._send_encrypted(CT_APPLICATION_DATA, data[i : i + 16384])
+        if not self._established:
+            raise ProtocolError("TLS handshake incomplete")
+        if data:
+            self._send_record(ContentType.application_data, data)
 
     def recv(self) -> bytes:
         """Return the plaintext of the next application data record."""
