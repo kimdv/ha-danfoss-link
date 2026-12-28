@@ -145,10 +145,6 @@ def _u24(v: int) -> bytes:
     return struct.pack(">I", v)[1:]
 
 
-def _vec16(b: bytes) -> bytes:
-    return _u16(len(b)) + b
-
-
 def _vec24(b: bytes) -> bytes:
     return _u24(len(b)) + b
 
