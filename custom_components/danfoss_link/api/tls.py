@@ -38,7 +38,7 @@ from tlslite.constants import (
     ExtensionType,
 )
 from tlslite.defragmenter import Defragmenter
-from tlslite.errors import BaseTLSException
+from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
 from tlslite.messagesocket import MessageSocket
 
 from .credentials import _curve_from_params
@@ -267,11 +267,16 @@ class TLSClient:
         return out
 
     def _read_record(self) -> tuple[int, bytes]:
-        header = self._recv_exact(5)
-        length = struct.unpack(">H", header[3:5])[0]
-        if length > 16384 + 2048:
-            raise ProtocolError(f"TLS record too large ({length} bytes)")
-        return header[0], self._recv_exact(length)
+        try:
+            # The transport is blocking, so recvRecord yields a complete record.
+            header, parser = next(self._records.recvRecord())
+        except TLSAbruptCloseError as err:
+            raise CannotConnect("Connection closed by peer") from err
+        except TLSBadRecordMAC as err:
+            raise ProtocolError("TLS record failed authentication") from err
+        except _DECODE_ERRORS as err:
+            raise ProtocolError("Malformed TLS record") from err
+        return header.type, bytes(parser.bytes)
 
     def _send_record(
         self, content_type: int, fragment: bytes, version: tuple[int, int] = _TLS12
