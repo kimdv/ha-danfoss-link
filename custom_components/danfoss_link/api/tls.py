@@ -300,6 +300,8 @@ class TLSClient:
         self._transcript += message
         return message[0], message[4:]
 
+    _read_legacy_handshake = _read_handshake
+
     def _client_hello(self, client_random: bytes) -> bytes:
         if self._profile == PROFILE_APP:
             ciphers = _APP_CIPHERS
@@ -329,6 +331,7 @@ class TLSClient:
         )
 
     def handshake(self) -> None:
+        self._transcript = b""
         client_random = os.urandom(32)
         hello = self._client_hello(client_random)
         self._transcript += hello
@@ -339,7 +342,7 @@ class TLSClient:
         cert_requested = False
         ems = False
         while True:
-            msg_type, body = self._read_handshake()
+            msg_type, body = self._read_legacy_handshake()
             if msg_type == HS_SERVER_HELLO:
                 server_random, ems = self._parse_server_hello(body)
             elif msg_type == HS_CERTIFICATE:
@@ -353,7 +356,7 @@ class TLSClient:
         if not server_random or ske is None or not self.server_certs:
             raise ProtocolError("Incomplete TLS server handshake")
 
-        server_point = self._verify_server_key_exchange(client_random, server_random, ske)
+        server_point = self._verify_legacy_server_key_exchange(client_random, server_random, ske)
         premaster, our_point = self._ecdhe(server_point)
 
         flight = b""
@@ -470,6 +473,8 @@ class TLSClient:
         except Exception as err:
             raise ProtocolError("ServerKeyExchange signature is invalid") from err
         return server_point
+
+    _verify_legacy_server_key_exchange = _verify_server_key_exchange
 
     def _ecdhe(self, server_point: bytes) -> tuple[bytes, bytes]:
         if self.group not in _ECDHE_GROUPS:
