@@ -63,7 +63,13 @@ HS_FINISHED = 20
 
 TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
-_DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
+_DECODE_ERRORS = (
+    SyntaxError,
+    BaseTLSException,
+    AssertionError,
+    ValueError,
+    LookupError,
+)
 _TLS12 = (3, 3)
 TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
 _KEY_LENGTHS = {
@@ -382,7 +388,11 @@ class TLSClient:
             master = prf(premaster, b"extended master secret", session_hash, 48, self._hash_name)
         else:
             master = prf(
-                premaster, b"master secret", client_random + server_random, 48, self._hash_name
+                premaster,
+                b"master secret",
+                client_random + server_random,
+                48,
+                self._hash_name,
             )
         key_len, _ = _CIPHERS[self.cipher]  # type: ignore[index]
         block = prf(
@@ -455,7 +465,7 @@ class TLSClient:
             self.server_certs.append(body[pos : pos + length])
             pos += length
 
-    def _verify_server_key_exchange(
+    def _verify_legacy_server_key_exchange(
         self, client_random: bytes, server_random: bytes, ske: bytes
     ) -> bytes:
         """Check the ServerKeyExchange signature and return the server's ECDHE point."""
@@ -486,8 +496,6 @@ class TLSClient:
         except Exception as err:
             raise ProtocolError("ServerKeyExchange signature is invalid") from err
         return server_point
-
-    _verify_legacy_server_key_exchange = _verify_server_key_exchange
 
     def _ecdhe(self, server_point: bytes) -> tuple[bytes, bytes]:
         if self.group not in _ECDHE_GROUPS:
