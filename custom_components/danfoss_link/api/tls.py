@@ -402,27 +402,6 @@ class TLSClient:
     def _transcript_hash(self) -> bytes:
         return getattr(hashlib, self._hash_name)(self._transcript).digest()
 
-    def _parse_server_hello(self, body: bytes) -> tuple[bytes, bool]:
-        if body[:2] != b"\x03\x03":
-            raise ProtocolError(f"Server chose TLS version {body[:2].hex()}")
-        server_random = body[2:34]
-        pos = 35 + body[34]
-        self.cipher = struct.unpack_from(">H", body, pos)[0]
-        if self.cipher not in _CIPHERS:
-            raise ProtocolError(f"Server chose unsupported cipher 0x{self.cipher:04X}")
-        self._hash_name = _CIPHERS[self.cipher][1]
-        pos += 3
-        ems = False
-        if pos + 2 <= len(body):
-            end = pos + 2 + struct.unpack_from(">H", body, pos)[0]
-            pos += 2
-            while pos + 4 <= end:
-                ext_type, ext_len = struct.unpack_from(">HH", body, pos)
-                if ext_type == EXT_EXTENDED_MASTER_SECRET:
-                    ems = True
-                pos += 4 + ext_len
-        return server_random, ems
-
     def _finished(self, master: bytes, label: bytes) -> bytes:
         verify = calc_key(_TLS12, master, self.cipher, label, self._transcript, output_length=12)
         return bytes(msg.Finished(_TLS12).create(verify).write())
