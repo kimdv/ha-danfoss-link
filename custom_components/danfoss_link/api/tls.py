@@ -39,6 +39,7 @@ from tlslite.constants import (
 )
 from tlslite.defragmenter import Defragmenter
 from tlslite.errors import BaseTLSException, TLSAbruptCloseError, TLSBadRecordMAC
+from tlslite.handshakehashes import HandshakeHashes
 from tlslite.messagesocket import MessageSocket
 
 from .credentials import _curve_from_params
@@ -241,7 +242,7 @@ class TLSClient:
         self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
         self._rbuf = initial_data  # bytes already read off the socket by the caller
         self._hs_buf = b""
-        self._transcript = b""
+        self._transcript = HandshakeHashes()
         self._hash_name = "sha256"
         self._client_key = self._server_key = b""
         self._client_iv = self._server_iv = b""
