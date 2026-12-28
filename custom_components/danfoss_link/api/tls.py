@@ -481,38 +481,6 @@ class TLSClient:
             raise ProtocolError("Unexpected handshake data after ServerHelloDone")
         return server, ske, cert_requested
 
-    def _verify_legacy_server_key_exchange(
-        self, client_random: bytes, server_random: bytes, ske: bytes
-    ) -> bytes:
-        """Check the ServerKeyExchange signature and return the server's ECDHE point."""
-        if ske[0] != 3:
-            raise ProtocolError("ServerKeyExchange does not use a named curve")
-        self.group = struct.unpack_from(">H", ske, 1)[0]
-        point_len = ske[3]
-        params = ske[: 4 + point_len]
-        server_point = ske[4 : 4 + point_len]
-        sig_alg, sig_len = struct.unpack_from(">HH", ske, 4 + point_len)
-        signature = ske[8 + point_len : 8 + point_len + sig_len]
-        if sig_alg & 0xFF != 3 or (sig_alg >> 8) not in _SIG_HASHES:
-            raise ProtocolError(f"Unsupported ServerKeyExchange signature 0x{sig_alg:04X}")
-
-        try:
-            key_info = asn1_x509.Certificate.load(self.server_certs[0]).public_key
-            curve = _curve_from_params(key_info["algorithm"]["parameters"])
-            verifying_key = VerifyingKey.from_string(key_info["public_key"].native, curve=curve)
-        except Exception as err:
-            raise ProtocolError(f"Cannot use the server certificate key: {err}") from err
-        digest = getattr(hashlib, _SIG_HASHES[sig_alg >> 8])(
-            client_random + server_random + params
-        ).digest()
-        try:
-            verifying_key.verify_digest(
-                signature, digest, sigdecode=sigdecode_der, allow_truncate=True
-            )
-        except Exception as err:
-            raise ProtocolError("ServerKeyExchange signature is invalid") from err
-        return server_point
-
     def _verify_server_key_exchange(
         self, client_random: bytes, server_random: bytes, ske: msg.ServerKeyExchange
     ) -> None:
