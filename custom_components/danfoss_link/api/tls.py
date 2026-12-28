@@ -205,6 +205,12 @@ class _Transport:
         self.sock = sock
         self.buffer = initial_data
 
+    def recv(self, size: int) -> bytes:
+        if not self.buffer:
+            self.buffer = self.sock.recv(16384)
+        data, self.buffer = self.buffer[:size], self.buffer[size:]
+        return data
+
 
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
