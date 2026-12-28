@@ -198,6 +198,14 @@ class _Records(MessageSocket):
         raise ProtocolError("Unexpected SSLv2 record")
 
 
+class _Transport:
+    """Serve bytes already read by the router before reading the socket."""
+
+    def __init__(self, sock: socket.socket, initial_data: bytes) -> None:
+        self.sock = sock
+        self.buffer = initial_data
+
+
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
 
