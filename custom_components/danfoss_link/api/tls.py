@@ -423,15 +423,6 @@ class TLSClient:
                 pos += 4 + ext_len
         return server_random, ems
 
-    def _parse_certificates(self, body: bytes) -> None:
-        total = int.from_bytes(body[:3], "big")
-        pos = 3
-        while pos < 3 + total:
-            length = int.from_bytes(body[pos : pos + 3], "big")
-            pos += 3
-            self.server_certs.append(body[pos : pos + length])
-            pos += length
-
     def _finished(self, master: bytes, label: bytes) -> bytes:
         verify = calc_key(_TLS12, master, self.cipher, label, self._transcript, output_length=12)
         return bytes(msg.Finished(_TLS12).create(verify).write())
