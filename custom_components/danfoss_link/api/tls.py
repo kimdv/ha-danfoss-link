@@ -570,26 +570,6 @@ class TLSClient:
 
     # --------------------------------------------------------- record layer
 
-    def _read_encrypted(self) -> tuple[int, bytes]:
-        if self._established:
-            return self._read_record()
-        content_type, fragment = self._read_record()
-        if len(fragment) < 24:
-            raise ProtocolError("Encrypted TLS record too short")
-        explicit, body = fragment[:8], fragment[8:]
-        aad = (
-            self._server_seq.to_bytes(8, "big")
-            + _u8(content_type)
-            + _u16(0x0303)
-            + _u16(len(body) - 16)
-        )
-        try:
-            plaintext = AESGCM(self._server_key).decrypt(self._server_iv + explicit, body, aad)
-        except Exception as err:
-            raise ProtocolError("TLS record failed authentication") from err
-        self._server_seq += 1
-        return content_type, plaintext
-
     def send(self, data: bytes) -> None:
         if not self._established:
             raise ProtocolError("TLS handshake incomplete")
