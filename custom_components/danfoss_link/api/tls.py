@@ -343,7 +343,6 @@ class TLSClient:
         )
 
     def handshake(self) -> None:
-        self._records.recordSize = self._records.recv_record_limit = 16384
         client_random = os.urandom(32)
         hello = self._client_hello(client_random)
         self._transcript.update(hello)
