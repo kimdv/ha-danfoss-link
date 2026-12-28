@@ -62,7 +62,13 @@ HS_FINISHED = 20
 
 TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
-_DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
+_DECODE_ERRORS = (
+    SyntaxError,
+    BaseTLSException,
+    AssertionError,
+    ValueError,
+    LookupError,
+)
 _TLS12 = (3, 3)
 TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
 _KEY_LENGTHS = {
@@ -285,7 +291,7 @@ class TLSClient:
 
     # ------------------------------------------------------------ handshake
 
-    def _read_handshake(self) -> tuple[int, bytes]:
+    def _read_legacy_handshake(self) -> tuple[int, bytes]:
         buf, self._hs_buf = self._hs_buf, b""
         while len(buf) < 4 or len(buf) < 4 + int.from_bytes(buf[1:4], "big"):
             content_type, fragment = self._read_record()
@@ -300,8 +306,6 @@ class TLSClient:
         self._hs_buf = buf[4 + length :]
         self._transcript += message
         return message[0], message[4:]
-
-    _read_legacy_handshake = _read_handshake
 
     def _client_hello(self, client_random: bytes) -> bytes:
         if self._profile == PROFILE_APP:
@@ -370,7 +374,11 @@ class TLSClient:
             master = prf(premaster, b"extended master secret", session_hash, 48, self._hash_name)
         else:
             master = prf(
-                premaster, b"master secret", client_random + server_random, 48, self._hash_name
+                premaster,
+                b"master secret",
+                client_random + server_random,
+                48,
+                self._hash_name,
             )
         key_len, _ = _CIPHERS[self.cipher]  # type: ignore[index]
         block = prf(
