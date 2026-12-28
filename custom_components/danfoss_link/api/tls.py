@@ -193,6 +193,10 @@ class _Records(MessageSocket):
     def _getCipherSettings(cipherSuite: int) -> tuple[int, int, type[_AESGCM]]:
         return _KEY_LENGTHS[cipherSuite], 4, _AESGCM
 
+    def _decryptSSL2(self, data: bytearray, padding: int) -> bytearray:
+        # tlslite also recognizes legacy headers, even after TLS 1.2 negotiation.
+        raise ProtocolError("Unexpected SSLv2 record")
+
 
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
