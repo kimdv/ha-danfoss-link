@@ -133,10 +133,6 @@ PROFILE_CONTROL = "control"
 PROFILE_APP = "app"
 
 
-def _u16(v: int) -> bytes:
-    return struct.pack(">H", v)
-
-
 def _u24(v: int) -> bytes:
     return struct.pack(">I", v)[1:]
 
