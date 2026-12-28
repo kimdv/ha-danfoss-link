@@ -283,22 +283,6 @@ class TLSClient:
 
     # ------------------------------------------------------------ handshake
 
-    def _read_legacy_handshake(self) -> tuple[int, bytes]:
-        buf, self._hs_buf = self._hs_buf, b""
-        while len(buf) < 4 or len(buf) < 4 + int.from_bytes(buf[1:4], "big"):
-            content_type, fragment = self._read_record()
-            if content_type == CT_ALERT:
-                raise ProtocolError(f"TLS alert during handshake: {fragment.hex()}")
-            if content_type != CT_HANDSHAKE:
-                raise ProtocolError(f"Expected handshake record, got type {content_type}")
-            buf += fragment
-        length = int.from_bytes(buf[1:4], "big")
-        message = buf[: 4 + length]
-        # A peer may pack several handshake messages into one record.
-        self._hs_buf = buf[4 + length :]
-        self._transcript += message
-        return message[0], message[4:]
-
     def _read_handshake(self) -> tuple[int, Parser]:
         while (item := self._messages.get_message()) is None:
             content_type, fragment = self._read_record()
