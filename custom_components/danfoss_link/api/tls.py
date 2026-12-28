@@ -248,17 +248,9 @@ class TLSClient:
         self._transport = _Transport(sock, initial_data)
         self._messages = Defragmenter()
         self._messages.add_dynamic_size(ContentType.handshake, 1, 3)
-        self._rbuf = initial_data  # bytes already read off the socket by the caller
-        self._hs_buf = b""
         self._transcript = HandshakeHashes()
-        self._hash_name = "sha256"
-        self._client_key = self._server_key = b""
-        self._client_iv = self._server_iv = b""
-        self._client_seq = self._server_seq = 0
         self._records = _Records(self._transport, self._messages)
         self._records.version = _TLS12
-        # The legacy handshake still passes sealed records including nonce and tag.
-        self._records.recordSize = self._records.recv_record_limit = 16384 + 24
         self._established = False
         self.server_certs: list[bytes] = []
         self.cipher: int | None = None
