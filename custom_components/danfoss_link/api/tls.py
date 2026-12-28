@@ -591,6 +591,8 @@ class TLSClient:
         self._send_record(content_type, explicit + ciphertext)
 
     def _read_encrypted(self) -> tuple[int, bytes]:
+        if self._established:
+            return self._read_record()
         content_type, fragment = self._read_record()
         if len(fragment) < 24:
             raise ProtocolError("Encrypted TLS record too short")
