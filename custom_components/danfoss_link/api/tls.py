@@ -161,6 +161,20 @@ def prf(secret: bytes, label: bytes, seed: bytes, length: int, hash_name: str) -
     return out[:length]
 
 
+class _AESGCM:
+    """tlslite AEAD interface backed exclusively by cryptography."""
+
+    isAEAD = True
+    isBlockCipher = False
+    nonceLength = 12
+    tagLength = 16
+    implementation = "cryptography"
+
+    def __init__(self, key: bytearray, implementations: list[str]) -> None:
+        self.name = f"aes{len(key) * 8}gcm"
+        self._cipher = AESGCM(bytes(key))
+
+
 class TLSClient:
     """A blocking TLS 1.2 client over an already connected socket."""
 
