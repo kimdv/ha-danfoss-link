@@ -18,7 +18,6 @@ active man-in-the-middle presenting its own certificate.
 from __future__ import annotations
 
 import contextlib
-import hashlib
 import hmac
 import os
 import socket
@@ -160,18 +159,6 @@ def _vec24(b: bytes) -> bytes:
 
 def _handshake_msg(msg_type: int, body: bytes) -> bytes:
     return _u8(msg_type) + _vec24(body)
-
-
-def prf(secret: bytes, label: bytes, seed: bytes, length: int, hash_name: str) -> bytes:
-    """TLS 1.2 PRF (RFC 5246 section 5)."""
-    digest = getattr(hashlib, hash_name)
-    seed = label + seed
-    out = b""
-    a = seed
-    while len(out) < length:
-        a = hmac.new(secret, a, digest).digest()
-        out += hmac.new(secret, a + seed, digest).digest()
-    return out[:length]
 
 
 class _AESGCM:
