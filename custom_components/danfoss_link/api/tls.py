@@ -284,7 +284,7 @@ class TLSClient:
 
     def has_buffered_data(self) -> bool:
         """True if bytes are already read from the socket but not yet returned."""
-        return bool(self._rbuf)
+        return bool(self._transport.buffer)
 
     # ------------------------------------------------------------ handshake
 
