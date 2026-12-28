@@ -37,6 +37,7 @@ from tlslite.constants import (
     ExtensionType,
 )
 from tlslite.errors import BaseTLSException
+from tlslite.messagesocket import MessageSocket
 
 from .credentials import _curve_from_params
 from .errors import CannotConnect, ProtocolError
@@ -183,6 +184,14 @@ class _AESGCM:
             return bytearray(self._cipher.decrypt(bytes(nonce), bytes(data), bytes(aad)))
         except InvalidTag:
             return None  # tlslite raises TLSBadRecordMAC
+
+
+class _Records(MessageSocket):
+    """Override tlslite-ng's private cipher factory for our two TLS 1.2 suites."""
+
+    @staticmethod
+    def _getCipherSettings(cipherSuite: int) -> tuple[int, int, type[_AESGCM]]:
+        return _KEY_LENGTHS[cipherSuite], 4, _AESGCM
 
 
 class TLSClient:
