@@ -145,10 +145,6 @@ def _vec24(b: bytes) -> bytes:
     return _u24(len(b)) + b
 
 
-def _ext(ext_type: int, body: bytes) -> bytes:
-    return _u16(ext_type) + _vec16(body)
-
-
 def _u16_list(values: list[int]) -> bytes:
     return b"".join(_u16(v) for v in values)
 
