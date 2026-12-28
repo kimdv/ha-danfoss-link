@@ -63,13 +63,7 @@ HS_FINISHED = 20
 
 TLS_ECDHE_ECDSA_AES128_GCM_SHA256 = 0xC02B
 # Some tlslite parsers assert field constraints or look up identifiers in tables.
-_DECODE_ERRORS = (
-    SyntaxError,
-    BaseTLSException,
-    AssertionError,
-    ValueError,
-    LookupError,
-)
+_DECODE_ERRORS = (SyntaxError, BaseTLSException, AssertionError, ValueError, LookupError)
 _TLS12 = (3, 3)
 TLS_ECDHE_ECDSA_AES256_GCM_SHA384 = CipherSuite.TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
 _KEY_LENGTHS = {
@@ -388,11 +382,7 @@ class TLSClient:
             master = prf(premaster, b"extended master secret", session_hash, 48, self._hash_name)
         else:
             master = prf(
-                premaster,
-                b"master secret",
-                client_random + server_random,
-                48,
-                self._hash_name,
+                premaster, b"master secret", client_random + server_random, 48, self._hash_name
             )
         key_len, _ = _CIPHERS[self.cipher]  # type: ignore[index]
         block = prf(
@@ -496,6 +486,23 @@ class TLSClient:
         except Exception as err:
             raise ProtocolError("ServerKeyExchange signature is invalid") from err
         return server_point
+
+    def _verify_server_key_exchange(
+        self, client_random: bytes, server_random: bytes, ske: msg.ServerKeyExchange
+    ) -> None:
+        """Check the signature against the presented certificate, not a trust anchor."""
+        try:
+            key_info = asn1_x509.Certificate.load(self.server_certs[0]).public_key
+            curve = _curve_from_params(key_info["algorithm"]["parameters"])
+            verifying_key = VerifyingKey.from_string(key_info["public_key"].native, curve=curve)
+            verifying_key.verify_digest(
+                ske.signature,
+                ske.hash(client_random, server_random),
+                sigdecode=sigdecode_der,
+                allow_truncate=True,
+            )
+        except Exception as err:
+            raise ProtocolError("ServerKeyExchange signature is invalid") from err
 
     def _ecdhe(self, server_point: bytes) -> tuple[bytes, bytes]:
         if self.group not in _ECDHE_GROUPS:
